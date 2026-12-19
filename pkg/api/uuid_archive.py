@@ -34,6 +34,15 @@ def _read_archive_names(path):
         return archive.getnames()
 
 
+def _archive_path_uuid(names):
+    for name in names:
+        parts = PurePosixPath(name).parts
+        for part in parts[:-1] if len(parts) > 1 else parts:
+            if len(part) >= 16:
+                return part
+    return None
+
+
 def _archive_primary_uuid(names, story_json):
     if isinstance(story_json, dict):
         # STUdio identifies the story by its first stage node UUID.
@@ -42,14 +51,13 @@ def _archive_primary_uuid(names, story_json):
             value = nodes[0].get("uuid")
             if isinstance(value, str) and value:
                 return value
+    path_uuid = _archive_path_uuid(names)
+    if path_uuid:
+        return path_uuid
+    if isinstance(story_json, dict):
         value = story_json.get("uuid")
         if isinstance(value, str) and value:
             return value
-    for name in names:
-        parts = PurePosixPath(name).parts
-        for part in parts[:-1] if len(parts) > 1 else parts:
-            if len(part) >= 16:
-                return part
     return None
 
 
@@ -91,6 +99,13 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
                 UUID(old_uuid)
             except (ValueError, AttributeError):
                 replacements[old_uuid] = _new_uuid(old_uuid, reserved)
+
+    path_uuid = _archive_path_uuid(names)
+    if path_uuid:
+        try:
+            UUID(path_uuid)
+        except ValueError:
+            replacements.setdefault(path_uuid, _new_uuid(path_uuid, reserved))
 
     if primary:
         try:
