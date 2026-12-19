@@ -1305,9 +1305,21 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         self.worker.signal_refresh.connect(self.ts_update)
         self.worker.signal_message.connect(self.sb_update)
         self.worker.signal_showlog.connect(self.cb_show_log)
+        self.worker.signal_uuid_conflict.connect(self.slot_uuid_conflict)
 
         # running
         self.thread.start()
+
+    def slot_uuid_conflict(self, request):
+        dlg = QMessageBox(self)
+        dlg.setWindowTitle(self.tr("Story already present"))
+        dlg.setText(self.tr("The story '{}' is already on this FLAM.").format(request["name"]))
+        dlg.setInformativeText(self.tr("Do you want to generate a new UUID and import it anyway?"))
+        dlg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+        dlg.setDefaultButton(QMessageBox.No)
+        dlg.setIcon(QMessageBox.Warning)
+        request["accepted"] = dlg.exec_() == QMessageBox.Yes
+        request["event"].set()
 
     def worker_abort(self):
         if not self.worker:
@@ -1358,6 +1370,8 @@ class MainWindow(QMainWindow, Ui_MainWindow):
 
         
     def slot_finished(self):
+        if self.audio_device and hasattr(self.audio_device, "uuid_conflict_callback"):
+            self.audio_device.uuid_conflict_callback = None
         # print("SLOT FINISHED")
         # updating UI
         self.tree_stories.setEnabled(True)

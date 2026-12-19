@@ -24,6 +24,7 @@ from pkg.api.constants import *
 from pkg.api.convert_audio import audio_to_mp3, mp3_tag_cleanup, tags_removal_required, transcoding_required
 from pkg.api.convert_image import image_to_bitmap_rle4, image_to_liff
 from pkg.api.device_lunii import secure_filename
+from pkg.api.uuid_archive import prepare_uuid_archive
 from pkg.api.stories import FILE_META, FILE_STUDIO_JSON, FILE_STUDIO_THUMB, FILE_THUMB, FILE_UUID, StoryList, Story, \
     StudioStory, aes_cipher, aes_decipher, archive_check_7zcontent, archive_check_plain, story_is_flam, story_is_studio, story_is_lunii, archive_check_zipcontent, xxtea_decipher
 
@@ -58,6 +59,7 @@ class FlamDevice(QtCore.QObject):
 
         self.debug_plain = False
         self.abort_process = False
+        self.uuid_conflict_callback = None
 
         # internal device details
         if not self.__feed_device():
@@ -387,38 +389,55 @@ class FlamDevice(QtCore.QObject):
             self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("FlamDevice", "Please update your Flam with v2.x.x to support Lunii Stories"))
             return None
 
-        # processing story
-        if archive_type == TYPE_LUNII_PLAIN:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_PLAIN")
-            return self.import_lunii_plain(story_path)
-        elif archive_type == TYPE_FLAM_PLAIN:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_PLAIN")
-            return self.import_flam_plain(story_path)
-        elif archive_type == TYPE_FLAM_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_ZIP")
-            return self.import_flam_zip(story_path)
-        elif archive_type == TYPE_FLAM_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_7Z")
-            return self.import_flam_7z(story_path)
-        elif archive_type == TYPE_LUNII_V2_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_ZIP")
-            return self.import_lunii_v2_zip(story_path)
-        elif archive_type == TYPE_LUNII_FLAM_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_FLAM_ZIP")
-            return self.import_lunii_flam_zip(story_path)
-        elif archive_type == TYPE_LUNII_V2_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_7Z")
-            return self.import_lunii_v2_7z(story_path)
-        elif archive_type == TYPE_STUDIO_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
-            return self.import_studio_zip(story_path)
-        elif archive_type == TYPE_STUDIO_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
-            return self.import_studio_7z(story_path)
-        else:
-            self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+        # Repair invalid UUIDs and resolve duplicate stories in ZIP/7Z archives.
+        temporary_archive = None
+        if story_path.lower().endswith((".zip", ".7z")):
+            try:
+                story_path, temporary_archive = prepare_uuid_archive(
+                    story_path, self.stories, self.uuid_conflict_callback
+                )
+            except Exception as e:
+                self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("FlamDevice", "Unable to repair archive UUIDs: {}").format(e))
+                return False
+            if story_path is None:
+                self.signal_logger.emit(logging.WARNING, QCoreApplication.translate("FlamDevice", "Import cancelled because the story UUID is already present."))
+                return False
 
-        return None
+        try:
+            # processing story
+            if archive_type == TYPE_LUNII_PLAIN:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_PLAIN")
+                return self.import_lunii_plain(story_path)
+            elif archive_type == TYPE_FLAM_PLAIN:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_PLAIN")
+                return self.import_flam_plain(story_path)
+            elif archive_type == TYPE_FLAM_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_ZIP")
+                return self.import_flam_zip(story_path)
+            elif archive_type == TYPE_FLAM_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_7Z")
+                return self.import_flam_7z(story_path)
+            elif archive_type == TYPE_LUNII_V2_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_ZIP")
+                return self.import_lunii_v2_zip(story_path)
+            elif archive_type == TYPE_LUNII_FLAM_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_FLAM_ZIP")
+                return self.import_lunii_flam_zip(story_path)
+            elif archive_type == TYPE_LUNII_V2_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_7Z")
+                return self.import_lunii_v2_7z(story_path)
+            elif archive_type == TYPE_STUDIO_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
+                return self.import_studio_zip(story_path)
+            elif archive_type == TYPE_STUDIO_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
+                return self.import_studio_7z(story_path)
+            else:
+                self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+            return None
+        finally:
+            if temporary_archive and os.path.exists(temporary_archive):
+                os.unlink(temporary_archive)
     
     def import_lunii_plain(self, story_path):
         # checking if archive is OK
