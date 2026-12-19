@@ -406,34 +406,34 @@ class FlamDevice(QtCore.QObject):
         try:
             # processing story
             if archive_type == TYPE_LUNII_PLAIN:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_PLAIN")
-            return self.import_lunii_plain(story_path)
-        elif archive_type == TYPE_FLAM_PLAIN:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_PLAIN")
-            return self.import_flam_plain(story_path)
-        elif archive_type == TYPE_FLAM_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_ZIP")
-            return self.import_flam_zip(story_path)
-        elif archive_type == TYPE_FLAM_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_7Z")
-            return self.import_flam_7z(story_path)
-        elif archive_type == TYPE_LUNII_V2_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_ZIP")
-            return self.import_lunii_v2_zip(story_path)
-        elif archive_type == TYPE_LUNII_FLAM_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_FLAM_ZIP")
-            return self.import_lunii_flam_zip(story_path)
-        elif archive_type == TYPE_LUNII_V2_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_7Z")
-            return self.import_lunii_v2_7z(story_path)
-        elif archive_type == TYPE_STUDIO_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
-            return self.import_studio_zip(story_path)
-        elif archive_type == TYPE_STUDIO_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
-            return self.import_studio_7z(story_path)
-            else:
-                self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_PLAIN")
+                return self.import_lunii_plain(story_path)
+            elif archive_type == TYPE_FLAM_PLAIN:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_PLAIN")
+                return self.import_flam_plain(story_path)
+            elif archive_type == TYPE_FLAM_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_ZIP")
+                return self.import_flam_zip(story_path)
+            elif archive_type == TYPE_FLAM_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_FLAM_7Z")
+                return self.import_flam_7z(story_path)
+            elif archive_type == TYPE_LUNII_V2_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_ZIP")
+                return self.import_lunii_v2_zip(story_path)
+            elif archive_type == TYPE_LUNII_FLAM_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_FLAM_ZIP")
+                return self.import_lunii_flam_zip(story_path)
+            elif archive_type == TYPE_LUNII_V2_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_LUNII_V2_7Z")
+                return self.import_lunii_v2_7z(story_path)
+            elif archive_type == TYPE_STUDIO_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
+                return self.import_studio_zip(story_path)
+            elif archive_type == TYPE_STUDIO_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
+                return self.import_studio_7z(story_path)
+                else:
+                    self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
             return None
         finally:
             if temporary_archive and os.path.exists(temporary_archive):
