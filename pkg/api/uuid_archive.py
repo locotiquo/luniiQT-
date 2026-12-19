@@ -11,7 +11,7 @@ from uuid import UUID
 import py7zr
 
 
-_UUID_FIELD = re.compile(r'"uuid"\\s*:\\s*"([^"]+)"')
+_UUID_FIELD = re.compile(r'"uuid"\s*:\s*"([^"]+)"')
 
 
 def _new_uuid(old_value, reserved):
