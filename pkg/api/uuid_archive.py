@@ -36,14 +36,15 @@ def _read_archive_names(path):
 
 def _archive_primary_uuid(names, story_json):
     if isinstance(story_json, dict):
-        value = story_json.get("uuid")
-        if isinstance(value, str) and value:
-            return value
+        # STUdio identifies the story by its first stage node UUID.
         nodes = story_json.get("stageNodes")
         if isinstance(nodes, list) and nodes and isinstance(nodes[0], dict):
             value = nodes[0].get("uuid")
             if isinstance(value, str) and value:
                 return value
+        value = story_json.get("uuid")
+        if isinstance(value, str) and value:
+            return value
     for name in names:
         parts = PurePosixPath(name).parts
         for part in parts[:-1] if len(parts) > 1 else parts:
