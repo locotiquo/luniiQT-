@@ -1320,6 +1320,7 @@ class MainWindow(QMainWindow, Ui_MainWindow):
         dlg.setIcon(QMessageBox.Warning)
         request["accepted"] = dlg.exec_() == QMessageBox.Yes
         request["event"].set()
+
     def worker_abort(self):
         if not self.worker:
             return
