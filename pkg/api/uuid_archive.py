@@ -115,6 +115,11 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
             value = value.replace(old, new)
         return value
 
+    def replace_json(value):
+        for old, new in replacements.items():
+            value = value.replace(f'"{old}"', f'"{new}"')
+        return value
+
     if extension == ".zip":
         fd, output_path = tempfile.mkstemp(suffix=".zip", prefix="luniiqt_uuid_")
         os.close(fd)
@@ -124,7 +129,7 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
                     new_name = replace_text(item.filename)
                     data = source.read(item.filename)
                     if item.filename == "story.json" and story_json_text is not None:
-                        data = replace_text(story_json_text).encode("utf-8")
+                        data = replace_json(story_json_text).encode("utf-8")
                     target.writestr(new_name, data)
         except Exception:
             os.unlink(output_path)
@@ -152,7 +157,7 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
         json_path = os.path.join(work_dir, "story.json")
         if story_json_text is not None and os.path.isfile(json_path):
             with open(json_path, "w", encoding="utf-8") as stream:
-                stream.write(replace_text(story_json_text))
+                stream.write(replace_json(story_json_text))
 
         with py7zr.SevenZipFile(output_path, mode="w") as target:
             for root, _, files in os.walk(work_dir):
