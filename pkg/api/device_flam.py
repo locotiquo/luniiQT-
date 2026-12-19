@@ -432,8 +432,8 @@ class FlamDevice(QtCore.QObject):
             elif archive_type == TYPE_STUDIO_7Z:
                 self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
                 return self.import_studio_7z(story_path)
-                else:
-                    self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+            else:
+                self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
             return None
         finally:
             if temporary_archive and os.path.exists(temporary_archive):
