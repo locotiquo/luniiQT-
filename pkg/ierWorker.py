@@ -6,6 +6,7 @@ import platform
 import tempfile
 import time
 import traceback
+import threading
 from uuid import UUID
 import uuid
 import zipfile
@@ -38,6 +39,7 @@ class ierWorker(QObject):
     signal_finished = QtCore.Signal()
     signal_message = QtCore.Signal(str)
     signal_showlog = QtCore.Signal()
+    signal_uuid_conflict = QtCore.Signal(object)
 
     def __init__(self, device: LuniiDevice, action, item_list=None, out_dir=None, update_size=False):
         super().__init__()
@@ -100,7 +102,15 @@ class ierWorker(QObject):
         self.signal_message.emit(self.tr("🛑 Aborted"))
         QThread.currentThread().quit()
 
+    def confirm_uuid_conflict(self, story_name):
+        request = {"name": story_name, "event": threading.Event(), "accepted": False}
+        self.signal_uuid_conflict.emit(request)
+        request["event"].wait()
+        return request["accepted"]
+
     def _task_import(self):
+        if hasattr(self.audio_device, "uuid_conflict_callback"):
+            self.audio_device.uuid_conflict_callback = self.confirm_uuid_conflict
         success = 0
 
         # on flam device, import is very long. Showing log to notify user
