@@ -61,7 +61,7 @@ def _archive_primary_uuid(names, story_json):
     return None
 
 
-def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
+def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate, use_uuid4=False):
     """Repair invalid UUIDs and resolve duplicates in ZIP/7Z archives only.
 
     Returns (path_to_import, temporary_path). The temporary file is None when
@@ -93,19 +93,28 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
     replacements = {}
     reserved = {str(story.uuid) for story in loaded_stories}
 
+    def make_uuid(old_value):
+        if use_uuid4:
+            candidate = str(uuid.uuid4())
+            while candidate in reserved:
+                candidate = str(uuid.uuid4())
+            reserved.add(candidate)
+            return candidate
+        return _new_uuid(old_value, reserved)
+
     if story_json_text is not None:
         for old_uuid in set(_UUID_FIELD.findall(story_json_text)):
             try:
                 UUID(old_uuid)
             except (ValueError, AttributeError):
-                replacements[old_uuid] = _new_uuid(old_uuid, reserved)
+                replacements[old_uuid] = make_uuid(old_uuid)
 
     path_uuid = _archive_path_uuid(names)
     if path_uuid:
         try:
             UUID(path_uuid)
         except ValueError:
-            replacements.setdefault(path_uuid, _new_uuid(path_uuid, reserved))
+            replacements.setdefault(path_uuid, make_uuid(path_uuid))
 
     if primary:
         try:
@@ -116,11 +125,11 @@ def prepare_uuid_archive(archive_path, loaded_stories, confirm_duplicate):
                 story_name = getattr(existing, "name", None) or canonical_primary
                 if not confirm_duplicate or not confirm_duplicate(story_name):
                     return None, None
-                replacements[primary] = _new_uuid(primary, reserved)
+                replacements[primary] = make_uuid(primary)
                 # Also catch alternate casing/formatting of this UUID.
                 replacements[str(parsed_primary)] = replacements[primary]
         except ValueError:
-            replacements.setdefault(primary, _new_uuid(primary, reserved))
+            replacements.setdefault(primary, make_uuid(primary))
 
     if not replacements:
         return archive_path, None
