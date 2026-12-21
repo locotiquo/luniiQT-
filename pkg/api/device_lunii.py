@@ -966,6 +966,9 @@ class LuniiDevice(QtCore.QObject):
         # creating authorization file : bt
         self.signal_logger.emit(logging.INFO, QCoreApplication.translate("LuniiDevice", "Authorization file creation..."))
         bt_path = output_path.joinpath(str(new_uuid).upper()[28:]+"/bt")
+        # Ensure the UUID directory exists even when the archive has no
+        # physical bt entry and no earlier file created this directory.
+        bt_path.parent.mkdir(parents=True, exist_ok=True)
         with open(bt_path, "wb") as fp_bt:
             fp_bt.write(self.bt)
 
@@ -1072,6 +1075,9 @@ class LuniiDevice(QtCore.QObject):
         # creating authorization file : bt
         self.signal_logger.emit(logging.INFO, QCoreApplication.translate("LuniiDevice", "Authorization file creation..."))
         bt_path = output_path.joinpath(str(new_uuid).upper()[28:]+"/bt")
+        # Ensure the UUID directory exists even when the archive has no
+        # physical bt entry and no earlier file created this directory.
+        bt_path.parent.mkdir(parents=True, exist_ok=True)
         with open(bt_path, "wb") as fp_bt:
             fp_bt.write(self.bt)
 
