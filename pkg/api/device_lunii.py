@@ -890,6 +890,7 @@ class LuniiDevice(QtCore.QObject):
             uuid_path = Path(zip_contents[0])
             archive_root = uuid_path.parts[0] if uuid_path.parts else ""
             uuid_str = uuid_path.parents[0].name if uuid_path.parents[0].name else uuid_path.name
+            custom_title = None
             try:
                 if "-" not in uuid_str:
                     new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
@@ -897,7 +898,8 @@ class LuniiDevice(QtCore.QObject):
                     new_uuid = UUID(uuid_str)
             except (ValueError, binascii.Error, UnicodeEncodeError):
                 # Some V2 archives use the story title as their root directory.
-                # In that case, create a new UUID instead of parsing the title.
+                # Keep that title in the local third-party database.
+                custom_title = archive_root.strip("/\\")
                 new_uuid = uuid4()
 
             # checking if UUID already loaded
@@ -971,6 +973,10 @@ class LuniiDevice(QtCore.QObject):
         bt_path.parent.mkdir(parents=True, exist_ok=True)
         with open(bt_path, "wb") as fp_bt:
             fp_bt.write(self.bt)
+
+        # Preserve the source archive title for non-UUID V2 archive roots.
+        if custom_title:
+            stories.thirdparty_db_add_story(new_uuid, custom_title, "")
 
         # updating .pi file to add new UUID
         self.stories.append(Story(new_uuid, nm=night_mode))
@@ -1080,6 +1086,10 @@ class LuniiDevice(QtCore.QObject):
         bt_path.parent.mkdir(parents=True, exist_ok=True)
         with open(bt_path, "wb") as fp_bt:
             fp_bt.write(self.bt)
+
+        # Preserve the source archive title for non-UUID V2 archive roots.
+        if custom_title:
+            stories.thirdparty_db_add_story(new_uuid, custom_title, "")
 
         # updating .pi file to add new UUID
         self.stories.append(Story(new_uuid, nm=night_mode))
