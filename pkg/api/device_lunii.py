@@ -952,7 +952,8 @@ class LuniiDevice(QtCore.QObject):
                     data = self.__get_ciphered_data(file, data_plain)
 
                 file_newname = self.__get_ciphered_name(file)
-                target: Path = output_path.joinpath(file_newname)
+                # Store every imported file inside this story's UUID directory.
+                target: Path = output_path.joinpath(short_uuid, file_newname)
 
                 # create target directory
                 if not target.parent.exists():
@@ -1004,6 +1005,7 @@ class LuniiDevice(QtCore.QObject):
             uuid_path = Path(archive_contents[0].filename)
             archive_root = uuid_path.parts[0] if uuid_path.parts else ""
             uuid_str = uuid_path.parents[0].name if uuid_path.parents[0].name else uuid_path.name
+            custom_title = None
             try:
                 if "-" not in uuid_str:
                     new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
@@ -1011,7 +1013,8 @@ class LuniiDevice(QtCore.QObject):
                     new_uuid = UUID(uuid_str)
             except (ValueError, binascii.Error, UnicodeEncodeError):
                 # Some V2 archives use the story title as their root directory.
-                # In that case, create a new UUID instead of parsing the title.
+                # Keep that title in the local third-party database.
+                custom_title = archive_root.strip("/\\")
                 new_uuid = uuid4()
 
             # checking if UUID already loaded
@@ -1065,7 +1068,8 @@ class LuniiDevice(QtCore.QObject):
                     data = self.__get_ciphered_data(file, data_plain)
 
                 file_newname = self.__get_ciphered_name(file)
-                target: Path = output_path.joinpath(file_newname)
+                # Store every imported file inside this story's UUID directory.
+                target: Path = output_path.joinpath(short_uuid, file_newname)
 
                 # create target directory
                 if not target.parent.exists():
