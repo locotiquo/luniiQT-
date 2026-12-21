@@ -11,7 +11,7 @@ import unicodedata
 import xxtea
 import binascii
 import logging
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from Crypto.Cipher import AES
 from PySide6 import QtCore
@@ -886,22 +886,19 @@ class LuniiDevice(QtCore.QObject):
             # reading all available files
             zip_contents = zip_file.namelist()
 
-            # getting UUID from path
+            # getting UUID from the archive root directory
             uuid_path = Path(zip_contents[0])
+            archive_root = uuid_path.parts[0] if uuid_path.parts else ""
             uuid_str = uuid_path.parents[0].name if uuid_path.parents[0].name else uuid_path.name
-            if len(uuid_str) >= 16:  # long enough to be a UUID
-                # self.signal_logger.emit(logging.DEBUG, uuid_str)
-                try:
-                    if "-" not in uuid_str:
-                        new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
-                    else:
-                        new_uuid = UUID(uuid_str)
-                except ValueError as e:
-                    self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("LuniiDevice", "UUID parse error {}").format(e))
-                    return False
-            else:
-                self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("LuniiDevice", "UUID directory is missing in archive !"))
-                return False
+            try:
+                if "-" not in uuid_str:
+                    new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
+                else:
+                    new_uuid = UUID(uuid_str)
+            except (ValueError, binascii.Error, UnicodeEncodeError):
+                # Some V2 archives use the story title as their root directory.
+                # In that case, create a new UUID instead of parsing the title.
+                new_uuid = uuid4()
 
             # checking if UUID already loaded
             if str(new_uuid) in self.stories:
@@ -934,11 +931,9 @@ class LuniiDevice(QtCore.QObject):
                 # Extract each zip file
                 data_v2 = zip_file.read(file)
 
-                # stripping extra uuid chars
-                if "-" not in file:
-                    file = file[24:]
-                else:
-                    file = file[28:]
+                # removing the archive root directory
+                if archive_root and file.startswith(archive_root + "/"):
+                    file = file[len(archive_root) + 1:]
 
                 if self.device_version <= LUNII_V2:
                     # from v2 to v2, data can be kept as it is
@@ -996,21 +991,19 @@ class LuniiDevice(QtCore.QObject):
             # reading all available files
             archive_contents = zip.list()
 
-            # getting UUID from path
+            # getting UUID from the archive root directory
             uuid_path = Path(archive_contents[0].filename)
+            archive_root = uuid_path.parts[0] if uuid_path.parts else ""
             uuid_str = uuid_path.parents[0].name if uuid_path.parents[0].name else uuid_path.name
-            if len(uuid_str) >= 16:  # long enough to be a UUID
-                try:
-                    if "-" not in uuid_str:
-                        new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
-                    else:
-                        new_uuid = UUID(uuid_str)
-                except ValueError as e:
-                    self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("LuniiDevice", "UUID parse error {}").format(e))
-                    return False
-            else:
-                self.signal_logger.emit(logging.ERROR, QCoreApplication.translate("LuniiDevice", "UUID directory is missing in archive !"))
-                return False
+            try:
+                if "-" not in uuid_str:
+                    new_uuid = UUID(bytes=binascii.unhexlify(uuid_str))
+                else:
+                    new_uuid = UUID(uuid_str)
+            except (ValueError, binascii.Error, UnicodeEncodeError):
+                # Some V2 archives use the story title as their root directory.
+                # In that case, create a new UUID instead of parsing the title.
+                new_uuid = uuid4()
 
             # checking if UUID already loaded
             if str(new_uuid) in self.stories:
@@ -1042,11 +1035,11 @@ class LuniiDevice(QtCore.QObject):
                 # Extract each zip file
                 data_v2 = bio.read()
 
-                # stripping extra uuid chars
-                if "-" not in fname:
-                    file = fname[24:]
+                # removing the archive root directory
+                if archive_root and fname.startswith(archive_root + "/"):
+                    file = fname[len(archive_root) + 1:]
                 else:
-                    file = fname[28:]
+                    file = fname
 
                 if self.device_version <= LUNII_V2:
                     # from v2 to v2, data can be kept as it is
