@@ -23,6 +23,7 @@ from pkg.api import stories
 from pkg.api.convert_audio import audio_to_mp3, transcoding_required, tags_removal_required, mp3_tag_cleanup
 from pkg.api.convert_image import image_to_bitmap_rle4
 from pkg.api.stories import FILE_META, FILE_STUDIO_JSON, FILE_STUDIO_THUMB, FILE_THUMB, FILE_UUID, StoryList, Story, StudioStory, aes_cipher, aes_decipher, archive_check_7zcontent, archive_check_plain, archive_check_zipcontent, story_is_flam, xxtea_cipher, xxtea_decipher
+from pkg.api.uuid_archive import prepare_uuid_archive
 
 
 class LuniiDevice(QtCore.QObject):
@@ -720,29 +721,52 @@ class LuniiDevice(QtCore.QObject):
         elif story_path.lower().endswith(EXT_PK_VX):
             archive_type = archive_check_zipcontent(story_path)
 
-        # processing story
-        if archive_type == TYPE_LUNII_PLAIN:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_PLAIN")
-            return self.import_lunii_plain(story_path)
-        elif archive_type == TYPE_LUNII_V2_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V2_ZIP")
-            return self.import_lunii_v2_zip(story_path)
-        elif archive_type == TYPE_LUNII_V2_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V2_7Z")
-            return self.import_lunii_v2_7z(story_path)
-        elif archive_type == TYPE_LUNII_V3_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V3_ZIP")
-            return self.import_lunii_v3(story_path)
-        elif archive_type == TYPE_STUDIO_ZIP:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
-            return self.import_studio_zip(story_path)
-        elif archive_type == TYPE_STUDIO_7Z:
-            self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
-            return self.import_studio_7z(story_path)
-        else:
-            self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+        # Repair malformed UUIDs in STUdio archives before StudioStory parses them.
+        temporary_archive = None
+        if archive_type in [TYPE_STUDIO_ZIP, TYPE_STUDIO_7Z]:
+            try:
+                story_path, temporary_archive = prepare_uuid_archive(
+                    story_path, self.stories, None, use_uuid4=True
+                )
+            except Exception as e:
+                self.signal_logger.emit(logging.ERROR, QCoreApplication.translate(
+                    "LuniiDevice", "Unable to repair archive UUIDs: {}"
+                ).format(e))
+                return False
 
-        return None
+            if story_path is None:
+                self.signal_logger.emit(logging.WARNING, QCoreApplication.translate(
+                    "LuniiDevice", "Import cancelled because the story UUID is already present."
+                ))
+                return False
+
+        try:
+            # processing story
+            if archive_type == TYPE_LUNII_PLAIN:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_PLAIN")
+                return self.import_lunii_plain(story_path)
+            elif archive_type == TYPE_LUNII_V2_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V2_ZIP")
+                return self.import_lunii_v2_zip(story_path)
+            elif archive_type == TYPE_LUNII_V2_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V2_7Z")
+                return self.import_lunii_v2_7z(story_path)
+            elif archive_type == TYPE_LUNII_V3_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_V3_ZIP")
+                return self.import_lunii_v3(story_path)
+            elif archive_type == TYPE_STUDIO_ZIP:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_ZIP")
+                return self.import_studio_zip(story_path)
+            elif archive_type == TYPE_STUDIO_7Z:
+                self.signal_logger.emit(logging.DEBUG, "Archive => TYPE_STUDIO_7Z")
+                return self.import_studio_7z(story_path)
+            else:
+                self.signal_logger.emit(logging.ERROR, "Archive => Unsupported type 0x{:02X}".format(archive_type))
+
+            return None
+        finally:
+            if temporary_archive and os.path.exists(temporary_archive):
+                os.unlink(temporary_archive)
 
     def import_lunii_plain(self, story_path):
         night_mode = False
